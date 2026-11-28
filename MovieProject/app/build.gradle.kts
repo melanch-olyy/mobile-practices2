@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "ru.mirea.samsonova.Lesson9"
-        minSdk = 33
+        minSdk = 24
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
@@ -26,12 +26,14 @@ android {
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation(project(":domain"))
     implementation(project(":data"))
     implementation(libs.activity.ktx)

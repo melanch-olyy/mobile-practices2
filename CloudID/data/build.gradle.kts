@@ -8,9 +8,10 @@ android {
         version = release(36)
     }
     defaultConfig {
-        minSdk = 33
+        minSdk = 24
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
@@ -20,6 +21,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation(project(":domain"))
     implementation(libs.appcompat)
     implementation(platform(libs.firebase.bom))

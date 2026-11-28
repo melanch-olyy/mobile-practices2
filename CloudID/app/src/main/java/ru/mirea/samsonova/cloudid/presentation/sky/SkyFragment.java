@@ -1,6 +1,5 @@
 package ru.mirea.samsonova.cloudid.presentation.sky;
 
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
@@ -19,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.Navigation;
 
 import com.google.android.material.button.MaterialButton;
 
@@ -26,9 +26,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+
 import ru.mirea.samsonova.cloudid.R;
 import ru.mirea.samsonova.cloudid.presentation.ScreenRise;
-import ru.mirea.samsonova.cloudid.presentation.details.DetailsActivity;
 import ru.mirea.samsonova.cloudid.presentation.vm.CloudViewModelFactory;
 import ru.mirea.samsonova.cloudid.presentation.vm.SkyViewModel;
 
@@ -89,8 +89,11 @@ public class SkyFragment extends Fragment {
             }
             photoUri = uri;
             try {
-                frame = decode(Uri.parse(uri));
-                imagePreview.setImageBitmap(frame);
+                Bitmap decoded = decode(Uri.parse(uri));
+                if (decoded != null) {
+                    frame = decoded;
+                    imagePreview.setImageBitmap(frame);
+                }
             } catch (IOException ignored) {
                 frame = BitmapFactory.decodeResource(getResources(), R.drawable.art_sky);
             }
@@ -100,20 +103,12 @@ public class SkyFragment extends Fragment {
             if (lastCode.isEmpty()) {
                 return;
             }
-            Intent intent = new Intent(requireContext(), DetailsActivity.class);
-            intent.putExtra(DetailsActivity.EXTRA_CODE, lastCode);
-            intent.putExtra(DetailsActivity.EXTRA_PHOTO, photoUri);
-            startActivity(intent);
+            Bundle args = new Bundle();
+            args.putString("code", lastCode);
+            args.putString("photo", photoUri);
+            Navigation.findNavController(requireView()).navigate(R.id.action_sky_to_details, args);
         });
         ScreenRise.play(view);
-    }
-
-    @Override
-    public void onHiddenChanged(boolean hidden) {
-        super.onHiddenChanged(hidden);
-        if (!hidden && getView() != null) {
-            ScreenRise.play(getView());
-        }
     }
 
     private void showFrame(Bitmap bitmap, String uri) {
@@ -160,7 +155,13 @@ public class SkyFragment extends Fragment {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         try (InputStream input = requireContext().getContentResolver().openInputStream(uri)) {
+            if (input == null) {
+                return null;
+            }
             BitmapFactory.decodeStream(input, null, bounds);
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            return null;
         }
         int sample = 1;
         int largest = Math.max(bounds.outWidth, bounds.outHeight);
@@ -170,6 +171,9 @@ public class SkyFragment extends Fragment {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inSampleSize = sample;
         try (InputStream input = requireContext().getContentResolver().openInputStream(uri)) {
+            if (input == null) {
+                return null;
+            }
             return BitmapFactory.decodeStream(input, null, options);
         }
     }
@@ -178,7 +182,11 @@ public class SkyFragment extends Fragment {
         if (getContext() == null) {
             return "";
         }
-        File file = new File(requireContext().getCacheDir(), "frame.jpg");
+        File dir = new File(requireContext().getFilesDir(), "sightings");
+        if (!dir.exists() && !dir.mkdirs()) {
+            return "";
+        }
+        File file = new File(dir, "sky_" + System.currentTimeMillis() + ".jpg");
         try (FileOutputStream stream = new FileOutputStream(file)) {
             bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream);
             return Uri.fromFile(file).toString();

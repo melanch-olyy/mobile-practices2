@@ -1,118 +1,97 @@
 package ru.mirea.samsonova.cloudid.presentation.home;
 
 import android.os.Bundle;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageButton;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentManager;
-import androidx.fragment.app.FragmentTransaction;
+import androidx.navigation.NavController;
+import androidx.navigation.NavDestination;
+import androidx.navigation.NavOptions;
+import androidx.navigation.fragment.NavHostFragment;
+import androidx.navigation.ui.NavigationUI;
+
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 import ru.mirea.samsonova.cloudid.R;
-import ru.mirea.samsonova.cloudid.presentation.atlas.AtlasFragment;
-import ru.mirea.samsonova.cloudid.presentation.catalog.CatalogFragment;
-import ru.mirea.samsonova.cloudid.presentation.profile.ProfileFragment;
-import ru.mirea.samsonova.cloudid.presentation.sky.SkyFragment;
 
 public class HomeActivity extends AppCompatActivity {
-    private static final String TAB_SKY = "sky";
-    private static final String TAB_CATALOG = "catalog";
-    private static final String TAB_ATLAS = "atlas";
-    private static final String TAB_PROFILE = "profile";
-
-    private ImageButton navSky;
-    private ImageButton navCatalog;
-    private ImageButton navAtlas;
-    private ImageButton navProfile;
+    private BottomNavigationView bottomNav;
+    private NavController navController;
+    private boolean cardOpen;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_home);
-        navSky = findViewById(R.id.nav_sky);
-        navCatalog = findViewById(R.id.nav_catalog);
-        navAtlas = findViewById(R.id.nav_atlas);
-        navProfile = findViewById(R.id.nav_profile);
+        bottomNav = findViewById(R.id.bottomNav);
 
         View container = findViewById(R.id.fragmentContainer);
-        View nav = findViewById(R.id.bottomNav);
+        // Отключаем встроенный bottom-inset padding у Material BottomNavigationView,
+        // т.к. отступ от системной панели уже задаётся через bottomMargin.
+        ViewCompat.setOnApplyWindowInsetsListener(bottomNav, (view, insets) -> {
+            view.setPadding(0, 0, 0, 0);
+            return insets;
+        });
         ViewCompat.setOnApplyWindowInsetsListener(container, (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            view.setPadding(0, bars.top, 0, 0);
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) nav.getLayoutParams();
+            view.setPadding(0, cardOpen ? 0 : bars.top, 0, 0);
+            bottomNav.setVisibility(cardOpen ? View.GONE : View.VISIBLE);
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) bottomNav.getLayoutParams();
             params.bottomMargin = bars.bottom + dp(14);
-            nav.setLayoutParams(params);
+            bottomNav.setLayoutParams(params);
             return insets;
         });
 
-        navSky.setOnClickListener(v -> openTab(TAB_SKY));
-        navCatalog.setOnClickListener(v -> openTab(TAB_CATALOG));
-        navAtlas.setOnClickListener(v -> openTab(TAB_ATLAS));
-        navProfile.setOnClickListener(v -> openTab(TAB_PROFILE));
+        NavHostFragment host = (NavHostFragment) getSupportFragmentManager()
+                .findFragmentById(R.id.fragmentContainer);
+        navController = host.getNavController();
+        NavigationUI.setupWithNavController(bottomNav, navController);
+        bottomNav.setOnItemSelectedListener(this::onTabSelected);
+        navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
+            int id = destination.getId();
+            cardOpen = id == R.id.detailsFragment;
+            applyChrome();
+            MenuItem item = bottomNav.getMenu().findItem(id);
+            if (item != null) {
+                item.setChecked(true);
+            }
+        });
+    }
 
-        if (savedInstanceState == null) {
-            openTab(TAB_SKY);
+    private boolean onTabSelected(MenuItem item) {
+        int destination = item.getItemId();
+        NavDestination current = navController.getCurrentDestination();
+        if (current != null && current.getId() == destination) {
+            return true;
+        }
+        NavOptions options = new NavOptions.Builder()
+                .setLaunchSingleTop(true)
+                .setRestoreState(true)
+                .setPopUpTo(navController.getGraph().getStartDestinationId(), false, true)
+                .setEnterAnim(R.anim.screen_in)
+                .setExitAnim(R.anim.screen_out)
+                .setPopEnterAnim(R.anim.screen_in)
+                .setPopExitAnim(R.anim.screen_out)
+                .build();
+        navController.navigate(destination, null, options);
+        return true;
+    }
+
+    private void applyChrome() {
+        View container = findViewById(R.id.fragmentContainer);
+        bottomNav.setVisibility(cardOpen ? View.GONE : View.VISIBLE);
+        if (cardOpen) {
+            container.setPadding(0, 0, 0, 0);
         } else {
-            paint(savedInstanceState.getString("tab", TAB_SKY));
+            ViewCompat.requestApplyInsets(container);
         }
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        if (navSky.isSelected()) {
-            outState.putString("tab", TAB_SKY);
-        } else if (navCatalog.isSelected()) {
-            outState.putString("tab", TAB_CATALOG);
-        } else if (navAtlas.isSelected()) {
-            outState.putString("tab", TAB_ATLAS);
-        } else {
-            outState.putString("tab", TAB_PROFILE);
-        }
-    }
-
-    private void openTab(String tag) {
-        FragmentManager manager = getSupportFragmentManager();
-        FragmentTransaction transaction = manager.beginTransaction();
-        transaction.setCustomAnimations(R.anim.screen_in, R.anim.screen_out);
-        Fragment target = manager.findFragmentByTag(tag);
-        for (Fragment fragment : manager.getFragments()) {
-            transaction.hide(fragment);
-        }
-        if (target == null) {
-            transaction.add(R.id.fragmentContainer, fragmentFor(tag), tag);
-        } else {
-            transaction.show(target);
-        }
-        transaction.commit();
-        paint(tag);
-    }
-
-    private Fragment fragmentFor(String tag) {
-        if (TAB_CATALOG.equals(tag)) {
-            return new CatalogFragment();
-        }
-        if (TAB_ATLAS.equals(tag)) {
-            return new AtlasFragment();
-        }
-        if (TAB_PROFILE.equals(tag)) {
-            return new ProfileFragment();
-        }
-        return new SkyFragment();
-    }
-
-    private void paint(String tag) {
-        navSky.setSelected(TAB_SKY.equals(tag));
-        navCatalog.setSelected(TAB_CATALOG.equals(tag));
-        navAtlas.setSelected(TAB_ATLAS.equals(tag));
-        navProfile.setSelected(TAB_PROFILE.equals(tag));
     }
 
     private int dp(int value) {
